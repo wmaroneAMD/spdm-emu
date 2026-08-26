@@ -176,6 +176,22 @@ if (LIBSPDM_TPM_SUPPORT)
     add_definitions(-DLIBSPDM_TPM_SUPPORT=1)
 endif()
 
+# INSECURE, BRING-UP ONLY: ignore cert chain signature / leaf check failures so
+# an unprovisioned responder (unsigned device certificate) can be exercised.
+if (LIBSPDM_INSECURE_SKIP_CERT_CHAIN_VERIFY)
+    message(WARNING "INSECURE: certificate chain verification failures will be IGNORED")
+    add_definitions(-DLIBSPDM_INSECURE_SKIP_CERT_CHAIN_VERIFY=1)
+endif()
+
+# INSECURE, BRING-UP ONLY: accept a leaf certificate that carries no keyUsage
+# extension. DSP0274 requires the field; RFC 5280 treats its absence as
+# unrestricted. MDS1's ART-minted alias certificate omits it entirely, so this
+# allows the rest of the exchange to be exercised while that is resolved.
+if (LIBSPDM_INSECURE_ALLOW_MISSING_KEY_USAGE)
+    message(WARNING "INSECURE: absent leaf Key Usage extension will be IGNORED")
+    add_definitions(-DLIBSPDM_INSECURE_ALLOW_MISSING_KEY_USAGE=1)
+endif()
+
 if(ENABLE_BINARY_BUILD STREQUAL "1")
     if(NOT CRYPTO STREQUAL "openssl")
         message(FATAL_ERROR "enabling binary build not supported for non-openssl")

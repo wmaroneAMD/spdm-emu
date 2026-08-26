@@ -41,6 +41,16 @@ bool m_ip_explicitly_set = false; /* track if user explicitly set IP */
 char m_device_path[256] = "";      /* path to an SPDM char device (--dev) */
 bool m_use_device = false;         /* true when talking to a char device */
 
+/*
+ * Trust anchor for verifying the responder's certificate chain (--root_cert).
+ *
+ * Without this the requester falls back to libspdm's sample CA
+ * (ecp384/ca.cert.der, "DMTF libspdm ECP384 CA"), which cannot verify a real
+ * device: MDS1 presents a chain rooted at "AMD Root CA E3". CHALLENGE_AUTH
+ * would then fail chain verification no matter how good the signature is.
+ */
+char m_root_cert_path[256] = "";   /* DER root certificate (--root_cert) */
+
 #ifdef _WIN32
 struct in_addr m_ip_address = { { { 127, 0, 0, 1 } } };
 #else
@@ -56,6 +66,7 @@ void print_usage(const char *name)
 #ifndef _WIN32
     printf("   [--dev <device_path>]\n");
 #endif /* !_WIN32 */
+    printf("   [--root_cert <der_file>]\n");
     printf("   [--ver 1.0|1.1|1.2|1.3|1.4]\n");
     printf("   [--sec_ver 1.0|1.1|1.2]\n");
     printf("   [--decap_tdisp\n");
@@ -113,6 +124,8 @@ void print_usage(const char *name)
 #ifndef _WIN32
     printf(
         "   [--dev] is the path to an SPDM character device (e.g. /dev/spdm0). Requester only; requires --trans MCTP. Bypasses the network socket.\n");
+    printf(
+        "   [--root_cert] is a DER root certificate to trust when verifying the responder chain. Requester only. Defaults to the libspdm sample CA, which cannot verify a real device.\n");
 #endif /* !_WIN32 */
     printf("   [--ver] is version. By default, all are used.\n");
     printf(
@@ -814,6 +827,26 @@ void process_args(char *program_name, int argc, char *argv[])
             }
         }
 #endif /* !_WIN32 */
+
+        if (strcmp(argv[0], "--root_cert") == 0) {
+            if (argc >= 2) {
+                if (strlen(argv[1]) >= sizeof(m_root_cert_path)) {
+                    printf("invalid --root_cert %s (too long)\n", argv[1]);
+                    print_usage(program_name);
+                    exit(0);
+                }
+                strncpy(m_root_cert_path, argv[1], sizeof(m_root_cert_path) - 1);
+                m_root_cert_path[sizeof(m_root_cert_path) - 1] = '\0';
+                printf("root_cert - %s\n", m_root_cert_path);
+                argc -= 2;
+                argv += 2;
+                continue;
+            } else {
+                printf("invalid --root_cert\n");
+                print_usage(program_name);
+                exit(0);
+            }
+        }
 
         if (strcmp(argv[0], "--port") == 0) {
             if (argc >= 2) {

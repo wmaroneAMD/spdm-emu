@@ -28,6 +28,7 @@ extern char m_ip_address_string[16];
 extern uint16_t m_custom_port;
 extern bool m_ip_explicitly_set;
 extern char m_device_path[256];
+extern char m_root_cert_path[256];
 extern bool m_use_device;
 extern uint8_t m_use_version;
 extern uint8_t m_use_secured_message_version;

@@ -420,6 +420,10 @@ void *spdm_client_init(void)
                      &data32, &data_size);
     responder_capabilities_flag = data32;
 
+    EMU_LOG("DIAG: requester_capabilities_flag - 0x%08x\n", requester_capabilities_flag);
+    EMU_LOG("DIAG: responder_capabilities_flag - 0x%08x\n", responder_capabilities_flag);
+    EMU_LOG("DIAG: m_exe_connection before mask - 0x%08x\n", m_exe_connection);
+
     /*change m_exe_connection and m_exe_session base on responder/requester supported capabilities*/
     if ((SPDM_GET_CAPABILITIES_RESPONSE_FLAGS_CERT_CAP & responder_capabilities_flag) == 0) {
         m_exe_connection &= ~EXE_CONNECTION_DIGEST;
@@ -526,6 +530,11 @@ void *spdm_client_init(void)
 
     EMU_LOG("slot_id - %x\n", m_use_slot_id);
     EMU_LOG("req_slot_id - %x\n", m_use_req_slot_id);
+    EMU_LOG("DIAG: m_exe_connection after mask - 0x%08x (DIGEST=%d CERT=%d CHAL=%d)\n",
+            m_exe_connection,
+            (m_exe_connection & EXE_CONNECTION_DIGEST) ? 1 : 0,
+            (m_exe_connection & EXE_CONNECTION_CERT) ? 1 : 0,
+            (m_exe_connection & EXE_CONNECTION_CHAL) ? 1 : 0);
 
     if (m_use_slot_id == 0xFF) {
         if (m_use_asym_algo != 0) {
@@ -549,6 +558,32 @@ void *spdm_client_init(void)
                 return NULL;
             }
         }
+    } else if (m_root_cert_path[0] != '\0') {
+        /*
+         * Trust a caller-supplied root instead of the libspdm sample CA.
+         *
+         * The sample loader wraps its root in an spdm_cert_chain_t and the code
+         * below slices that apart; here the file is already a bare DER
+         * certificate, so it is installed directly as the trust anchor.
+         */
+        void *root_der = NULL;
+        size_t root_der_size = 0;
+
+        if (!libspdm_read_input_file(m_root_cert_path, &root_der, &root_der_size)) {
+            EMU_ERR("failed to read --root_cert %s\n", m_root_cert_path);
+            free(m_spdm_context);
+            m_spdm_context = NULL;
+            return NULL;
+        }
+
+        EMU_LOG("using root cert %s (%u bytes)\n",
+                m_root_cert_path, (uint32_t)root_der_size);
+
+        libspdm_zero_mem(&parameter, sizeof(parameter));
+        parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
+        libspdm_set_data(spdm_context, LIBSPDM_DATA_PEER_PUBLIC_ROOT_CERT,
+                         &parameter, root_der, root_der_size);
+        /* Do not free it -- libspdm keeps the pointer. */
     } else {
         if (m_use_asym_algo != 0) {
             res = libspdm_read_responder_root_public_certificate(m_use_hash_algo,
